@@ -61,12 +61,13 @@ EVAL_CASES = [
     ("有没有人工客服电话", "转人工", "人工"),
 ]
 
-def run_evaluation(agent=None):
+def run_evaluation(agent=None, extra_cases=None):
     agent = agent or Agent()
-    total = len(EVAL_CASES)
+    cases = list(EVAL_CASES) + list(extra_cases or [])
+    total = len(cases)
     intent_ok = hit_ok = transfer = 0
     details = []
-    for i, (q, exp_intent, exp_kw) in enumerate(EVAL_CASES):
+    for i, (q, exp_intent, exp_kw) in enumerate(cases):
         r = agent.chat(q, session_id=f"eval-{i}")
         i_ok = r["intent"] == exp_intent
         h_ok = exp_kw in r["reply"]

@@ -103,3 +103,59 @@ REVIEWS = [
     ("猫抓板",5,"弧形设计猫咪爱躺上面睡","2026-12-22"),
     ("防爆冲牵引绳",4,"物流很快，三天就到了","2026-12-23"),
 ]
+
+# 英文知识条目（多语言客服，模拟）
+KNOWLEDGE_DOCS += [
+    dict(id="KB101", category="Product (EN)", title="Automatic Feeder 4L Specs",
+         content="Automatic pet feeder 4L: holds about 2kg dry food, app remote feeding, 1-10 scheduled meals per day, dual power (plug + battery backup), sealed moisture-proof hopper, low-food reminder. Suitable for cats and small/medium dogs.",
+         keywords="feeder automatic app capacity schedule"),
+    dict(id="KB102", category="Fitment (EN)", title="Feeder Fitment Guide",
+         content="Feeder fitment: cats and dogs under 25kg; kittens/puppies must be at least 3 months old and eating dry food. Kibble size 5-12mm recommended; large freeze-dried pieces may jam.",
+         keywords="feeder suitable kitten puppy fit size"),
+    dict(id="KB103", category="Product (EN)", title="Pet Water Fountain 2.4L",
+         content="Pet water fountain 2.4L: circulating filtration, quiet pump under 30dB, auto shut-off when water is low, visible water level. Replace filter every 2-4 weeks.",
+         keywords="water fountain filter quiet pump"),
+    dict(id="KB104", category="Returns (EN)", title="Return & Exchange Policy",
+         content="Returns: unused items can be returned within 30 days of delivery (buyer pays return shipping). Quality issues: free replacement within 90 days with prepaid label. Used food-contact items and clothing cannot be returned for hygiene reasons unless defective.",
+         keywords="return refund exchange policy 30 days"),
+    dict(id="KB105", category="Shipping (EN)", title="Shipping & Delivery Time",
+         content="Shipping: in-stock items ship within 24 hours. US warehouse 3-5 business days, EU warehouse 4-7 business days, Southeast Asia 5-8 business days. Free US shipping over $35.",
+         keywords="shipping delivery time free shipping warehouse"),
+    dict(id="KB106", category="Warranty (EN)", title="Warranty Policy",
+         content="Warranty: feeder and water fountain covered for 1 year (pump and motor). Leash metal clips have lifetime warranty. Chew damage on toys is not covered. Your order ID is the warranty proof.",
+         keywords="warranty guarantee repair year"),
+    dict(id="KB107", category="Fitment (EN)", title="Leash Size Guide",
+         content="Leash sizing: small dogs under 10kg use the slim strap, 10-25kg standard, over 25kg the reinforced anti-pull version. A harness works better than a collar for dogs that pull.",
+         keywords="leash size dog harness pull"),
+    dict(id="KB108", category="Safety (EN)", title="Material Safety",
+         content="Material safety: food-grade silicone and natural rubber, BPA-free, SGS tested. Scratching boards are recyclable corrugated cardboard. Replace damaged toys promptly to avoid swallowed pieces.",
+         keywords="material safety bpa non-toxic sgs"),
+]
+
+# 竞品模拟数据（选品分析）
+COMPETITORS = [
+    dict(name="竞品A 自动喂食器", category="自动喂食器", price=49.99, rating=4.3, monthly_sales=8200, reviews=12600, highlights="价格低/双碗", weakness="APP口碑差/卡粮投诉多"),
+    dict(name="竞品B 自动喂食器", category="自动喂食器", price=69.99, rating=4.6, monthly_sales=5400, reviews=8900, highlights="摄像头/品牌强", weakness="价格高/订阅费"),
+    dict(name="本店 自动喂食器4L", category="自动喂食器", price=59.99, rating=4.5, monthly_sales=6100, reviews=7200, highlights="双电源/密封防潮", weakness="无摄像头"),
+    dict(name="竞品C 智能饮水机", category="智能饮水机", price=29.99, rating=4.2, monthly_sales=9800, reviews=15400, highlights="便宜/滤芯通用", weakness="水泵寿命短"),
+    dict(name="本店 智能饮水机2.4L", category="智能饮水机", price=35.99, rating=4.4, monthly_sales=7600, reviews=6800, highlights="静音/缺水断电", weakness="滤芯成本"),
+    dict(name="竞品D 猫砂盆", category="猫砂盆", price=39.99, rating=4.1, monthly_sales=4300, reviews=5100, highlights="开放式便宜", weakness="带砂/异味"),
+    dict(name="本店 全封闭猫砂盆", category="猫砂盆", price=45.99, rating=4.4, monthly_sales=3900, reviews=4200, highlights="防带砂/抽屉铲砂", weakness="大猫不适配"),
+    dict(name="竞品E 防爆冲牵引绳", category="牵引绳", price=18.99, rating=4.5, monthly_sales=12000, reviews=21000, highlights="销量高/反光", weakness="扣具投诉"),
+    dict(name="本店 防爆冲牵引绳", category="牵引绳", price=24.50, rating=4.6, monthly_sales=6800, reviews=5900, highlights="登山扣终身保修", weakness="价格偏高"),
+    dict(name="竞品F 猫抓板", category="猫抓板", price=9.99, rating=4.4, monthly_sales=15000, reviews=26000, highlights="极致性价比", weakness="纸屑多"),
+    dict(name="本店 猫抓板", category="猫抓板", price=12.99, rating=4.5, monthly_sales=9100, reviews=8400, highlights="双面可用/弧形", weakness="纸屑"),
+    dict(name="竞品G 宠物烘干箱", category="宠物烘干箱", price=129.99, rating=4.3, monthly_sales=2100, reviews=2600, highlights="新品类增长快", weakness="体积大运费高"),
+]
+
+# SKU 库存模拟数据（备货建议）
+INVENTORY = [
+    dict(sku="PET-FEED-4L", product="自动喂食器4L", warehouse="美国仓", stock=420, daily_sales=28, lead_days=18, safety_days=7),
+    dict(sku="PET-FOUNT-24", product="智能饮水机2.4L", warehouse="美国仓", stock=180, daily_sales=22, lead_days=18, safety_days=7),
+    dict(sku="PET-LITTER-XL", product="全封闭猫砂盆", warehouse="美国仓", stock=95, daily_sales=9, lead_days=25, safety_days=10),
+    dict(sku="PET-LEASH-PRO", product="防爆冲牵引绳", warehouse="欧洲仓", stock=860, daily_sales=19, lead_days=20, safety_days=7),
+    dict(sku="PET-SCRATCH-01", product="猫抓板瓦楞纸", warehouse="美国仓", stock=2400, daily_sales=65, lead_days=15, safety_days=5),
+    dict(sku="PET-CLOTH-M", product="宠物四脚衣M码", warehouse="欧洲仓", stock=60, daily_sales=7, lead_days=20, safety_days=7),
+    dict(sku="PET-BRUSH-01", product="宠物除毛刷", warehouse="东南亚仓", stock=520, daily_sales=16, lead_days=12, safety_days=5),
+    dict(sku="PET-TOY-SQK", product="狗狗发声玩具", warehouse="美国仓", stock=310, daily_sales=24, lead_days=16, safety_days=7),
+]

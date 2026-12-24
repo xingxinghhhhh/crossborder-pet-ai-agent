@@ -30,10 +30,16 @@ pre{background:#0b2239;color:#dbeafe;border-radius:12px;padding:14px;overflow:au
 label{font-size:13px;color:#475569;display:block;margin:8px 0 4px}
 </style></head><body>
 <header><h1>跨境电商 AI 智能客服与运营 Agent 平台</h1>
-<p>宠物配套用品跨境电商示例业务 · 全部为模拟数据 · RAG 知识库 / Agent 工作流 / 工具调用 / 运营自动化 / 效果评估</p></header>
+<p>宠物配套用品跨境电商示例业务 · 全部为模拟数据 · RAG 知识库 / Agent 工作流 / 工具调用 / 运营自动化 / 效果评估</p><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+<input id="loginuser" placeholder="账号 admin/ops/service" style="border:0">
+<input id="loginpass" type="password" placeholder="密码（见README）" style="border:0">
+<button class="primary" onclick="login()">登录</button><span id="loginmsg" style="font-size:13px"></span>
+<span id="modelstatus" class="tag"></span></div></header>
 <nav>
 <button data-v="chat" class="active">客服对话</button><button data-v="kb">知识库管理</button>
 <button data-v="tickets">工单列表</button><button data-v="ops">运营报表</button><button data-v="eval">效果评估</button>
+<button data-v="workflow">工作流编排</button><button data-v="competitor">竞品选品</button><button data-v="inventory">库存备货</button>
+<button data-v="model">模型与提示词</button><button data-v="badcase">Badcase闭环</button><button data-v="security">权限与日志</button>
 </nav>
 <main>
 <section id="v-chat" class="view active"><div class="card">
@@ -43,7 +49,9 @@ label{font-size:13px;color:#475569;display:block;margin:8px 0 4px}
 <button onclick="ask('订单AMZ100238物流到哪了')">物流查询</button>
 <button onclick="ask('订单AMZ100241想退货')">退换货</button>
 <button onclick="ask('喂食器质保几年')">质保政策</button>
-<button onclick="ask('转人工客服')">转人工</button></div>
+<button onclick="ask('转人工客服')">转人工</button>
+<button onclick="ask('Is this feeder suitable for my kitten?')">English: fitment</button>
+<button onclick="ask('Where is my order AMZ100238? tracking please')">English: tracking</button></div>
 <div id="chatlog"><div class="msg bot">您好，我是智能客服 Agent（模拟演示）。可以问我产品规格、宠物适配（种类/体型/年龄）、使用售后，也可以报订单号查订单/物流、办理退换货。</div></div>
 <div class="row"><input id="msg" placeholder="输入问题，例如：大型犬牵引绳选哪款 / 订单 TK200517 物流到哪了" onkeydown="if(event.key==='Enter')send()">
 <button class="primary" onclick="send()">发送</button></div></div></section>
@@ -68,6 +76,48 @@ label{font-size:13px;color:#475569;display:block;margin:8px 0 4px}
 <p style="color:#475569;font-size:14px">评测集为自建模拟问题集，指标为本机实测结果；转人工率含投诉/转人工类问题的预期转接。</p>
 <button class="primary" onclick="runEval()">一键运行评测</button>
 <div class="grid" id="evalstats" style="margin-top:14px"></div><div id="evaldetail" style="margin-top:12px"></div></div></section>
+
+<section id="v-workflow" class="view"><div class="card"><h3>Agent 工作流编排</h3>
+<p style="color:#475569;font-size:14px">节点与线上 Agent 代码一一对应。可导出 n8n 导入骨架 / Coze 搭建清单（JSON）。</p>
+<div id="wfnodes" style="display:flex;flex-wrap:wrap;gap:10px;align-items:stretch"></div>
+<p><button class="primary" onclick="downloadJson('/api/workflow/export/n8n','workflow-n8n.json')">导出 n8n workflow.json</button>
+<button class="primary" onclick="downloadJson('/api/workflow/export/coze','workflow-coze.json')">导出 Coze 搭建清单</button></p></div></section>
+
+<section id="v-competitor" class="view"><div class="grid" id="compstats"></div>
+<div class="card"><h3>选品分析报告（模拟竞品数据）</h3><pre id="compreport">加载中…</pre><div id="compchart"></div></div>
+<div class="card"><h3>导入竞品 CSV（需运营/管理员登录）</h3>
+<p style="color:#475569;font-size:13px">表头：name,category,price,rating,monthly_sales,reviews,highlights,weakness</p>
+<textarea id="compcsv" rows="4" style="width:100%" placeholder="竞品H 宠物烘干箱,宠物烘干箱,119.99,4.4,1800,900,静音,体积大"></textarea>
+<p><button class="primary" onclick="importCsv()">导入并重新分析</button> <span id="compmsg"></span></p></div></section>
+
+<section id="v-inventory" class="view"><div class="grid" id="invstats"></div>
+<div class="card"><h3>库存预警与补货建议（模拟SKU数据）</h3><div id="invtable"></div><pre id="invreport"></pre></div></section>
+
+<section id="v-model" class="view"><div class="card"><h3>大模型状态</h3><div id="llmstatus">加载中…</div>
+<p style="color:#475569;font-size:13px">配置环境变量 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL 后重启即接入 OpenAI 兼容接口（DeepSeek/通义/豆包等）；无 Key 自动回退本地检索回答。</p></div>
+<div class="card"><h3>提示词模板管理（编辑需管理员登录）</h3>
+<label>模板</label><select id="tplname" onchange="showTpl()"><option>客服</option><option>运营</option><option>分析</option></select>
+<textarea id="tplcontent" rows="7" style="width:100%"></textarea>
+<p><button class="primary" onclick="saveTpl()">保存模板</button> <span id="tplmsg"></span></p></div>
+<div class="card"><h3>向量索引</h3><div id="vecstats"></div>
+<p><button class="primary" onclick="rebuildVector()">重建向量索引（需登录）</button></p></div></section>
+
+<section id="v-badcase" class="view"><div class="card"><h3>标记 Badcase（需登录）</h3>
+<label>用户问题</label><input id="bcq" style="width:100%" placeholder="例如：饮水机滤芯多久换">
+<label>实际错误回答</label><input id="bca" style="width:100%">
+<label>期望意图</label><select id="bci"><option>售前咨询</option><option>适配咨询</option><option>使用售后</option><option>订单查询</option><option>物流查询</option><option>退换货</option><option>投诉</option><option>转人工</option></select>
+<label>期望回答要点（关键词）</label><input id="bck" style="width:100%" placeholder="例如：2-4周">
+<label>备注</label><input id="bcn" style="width:100%">
+<p><button class="primary" onclick="addBadcase()">保存并纳入评测集</button> <span id="bcmsg"></span></p></div>
+<div class="card"><h3>Badcase 列表</h3><button class="primary" onclick="loadBadcases()">刷新</button><div id="bclist" style="margin-top:10px"></div></div></section>
+
+<section id="v-security" class="view"><div class="card"><h3>角色与权限（模拟账号）</h3>
+<table><tr><th>账号</th><th>角色</th><th>权限</th></tr>
+<tr><td>admin</td><td>管理员</td><td>全部（含提示词编辑、日志查看）</td></tr>
+<tr><td>ops</td><td>运营</td><td>知识写入、竞品导入、Badcase、评估</td></tr>
+<tr><td>service</td><td>客服</td><td>对话、Badcase标记</td></tr></table>
+<p style="color:#475569;font-size:13px">密码见 README。敏感词（刷单/加微信/私下交易等）与越界请求会被拦截转人工，可在客服对话中测试。</p></div>
+<div class="card"><h3>操作日志（需管理员登录）</h3><button class="primary" onclick="loadLogs()">查看日志</button><div id="loglist" style="margin-top:10px"></div></div></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -76,8 +126,72 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
  $('v-'+b.dataset.v).classList.add('active');
  if(b.dataset.v==='kb')loadKb(); if(b.dataset.v==='tickets')loadTickets(); if(b.dataset.v==='ops')loadOps();
+ if(b.dataset.v==='workflow')loadWorkflow(); if(b.dataset.v==='competitor')loadCompetitor();
+ if(b.dataset.v==='inventory')loadInventory(); if(b.dataset.v==='model')loadModel();
+ if(b.dataset.v==='badcase')loadBadcases();
 });
-async function api(path,opt){const r=await fetch(path,opt);return r.json()}
+let TOKEN=sessionStorage.getItem('token')||'';
+async function api(path,opt={}){opt.headers={...(opt.headers||{}),...(TOKEN?{Authorization:'Bearer '+TOKEN}:{})};
+ const r=await fetch(path,opt);return r.json()}
+async function login(){const r=await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({username:$('loginuser').value,password:$('loginpass').value})});
+ if(r.token){TOKEN=r.token;sessionStorage.setItem('token',TOKEN);$('loginmsg').textContent='已登录：'+r.name+'（'+r.role+'）'}
+ else $('loginmsg').textContent=r.error||'登录失败'}
+async function loadModelStatus(){const r=await api('/api/llm/status');
+ $('modelstatus').textContent='模型：'+r.model+' · '+(r.configured?'大模型已接入':'本地回退模式')}
+loadModelStatus();
+async function loadWorkflow(){const r=await api('/api/workflow');
+ $('wfnodes').innerHTML=r.nodes.map((n,i)=>`<div class="stat" style="flex:1;min-width:150px"><b style="font-size:15px">${i+1}. ${n.name}</b>
+ <span class="tag">${n.type}</span><p style="font-size:13px;color:#475569">${n.desc}</p></div>`+
+ (i<r.nodes.length-1?'<div style="align-self:center;font-size:20px;color:#0e7c86">→</div>':'')).join('')}
+async function downloadJson(path,name){const r=await api(path);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'}));
+ a.download=name;a.click()}
+async function loadCompetitor(){const r=await api('/api/competitor');
+ $('compstats').innerHTML=`<div class="stat"><b>${r.total}</b>竞品条目</div>
+ <div class="stat"><b>${r.categories.length}</b>品类数</div>
+ <div class="stat"><b>${r.opportunities.length}</b>选品机会品类</div>`;
+ $('compreport').textContent=r.markdown;
+ const max=Math.max(...r.chart.monthly_sales);
+ $('compchart').innerHTML='<h4>品类月销量合计</h4>'+r.chart.labels.map((l,i)=>
+ `<p>${l}：${r.chart.monthly_sales[i]}</p><div class="bar"><i style="width:${r.chart.monthly_sales[i]/max*100}%"></i></div>`).join('')}
+async function importCsv(){const head='name,category,price,rating,monthly_sales,reviews,highlights,weakness\n';
+ const r=await api('/api/competitor/import',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({csv:head+$('compcsv').value})});
+ $('compmsg').textContent=r.added!==undefined?('已导入 '+r.added+' 条'):(r.error||'导入失败');loadCompetitor()}
+async function loadInventory(){const r=await api('/api/inventory');
+ $('invstats').innerHTML=`<div class="stat"><b>${r.summary.total_sku}</b>SKU总数</div>
+ <div class="stat"><b>${r.summary.urgent}</b>紧急补货</div><div class="stat"><b>${r.summary.warning}</b>预警</div>
+ <div class="stat"><b>${r.summary.healthy}</b>健康</div>`;
+ $('invtable').innerHTML='<table><tr><th>产品</th><th>仓库</th><th>库存</th><th>日均销</th><th>可售天数</th><th>等级</th><th>建议补货</th></tr>'+
+ r.rows.map(x=>`<tr><td>${x.product}</td><td>${x.warehouse}</td><td>${x.stock}</td><td>${x.daily_sales}</td><td>${x.cover_days}</td>
+ <td><span class="tag ${x.level==='紧急'?'warn':''}">${x.level}</span></td><td>${x.replenish_qty}</td></tr>`).join('')+'</table>';
+ $('invreport').textContent=r.markdown}
+let TEMPLATES={};
+async function loadModel(){const st=await api('/api/llm/status');const pr=await api('/api/prompts');const vec=await api('/api/vector/stats');
+ TEMPLATES=pr.templates;showTpl();
+ $('llmstatus').innerHTML=`<span class="tag">${st.configured?'大模型已接入':'本地回退模式'}</span> 模型 ${st.model} · 接口 ${st.base_url}<p>${st.note}</p>`;
+ $('vecstats').innerHTML=`向量数 ${vec.vectors} · 维度 ${vec.dim} · 后端 ${vec.backend}`}
+function showTpl(){$('tplcontent').value=TEMPLATES[$('tplname').value]||''}
+async function saveTpl(){const r=await api('/api/prompts',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({name:$('tplname').value,content:$('tplcontent').value})});
+ $('tplmsg').textContent=r.templates?'已保存':(r.error||'保存失败');if(r.templates)TEMPLATES=r.templates}
+async function rebuildVector(){const r=await api('/api/vector/rebuild',{method:'POST'});
+ alert(r.vectors!==undefined?('向量索引已重建：'+r.vectors+' 条'):(r.error||'失败'));loadModel()}
+async function addBadcase(){const r=await api('/api/badcases',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({question:$('bcq').value,actual_reply:$('bca').value,expected_intent:$('bci').value,
+ expected_keyword:$('bck').value,note:$('bcn').value})});
+ $('bcmsg').textContent=r.badcase?('已保存 Badcase #'+r.badcase.id+'，下次评测自动纳入'):(r.error||'保存失败');loadBadcases()}
+async function loadBadcases(){const r=await api('/api/badcases');
+ $('bclist').innerHTML=r.badcases.length?'<table><tr><th>#</th><th>问题</th><th>期望意图</th><th>期望要点</th><th>状态</th><th>操作</th></tr>'+
+ r.badcases.map(b=>`<tr><td>${b.id}</td><td>${b.question}</td><td>${b.expected_intent}</td><td>${b.expected_keyword}</td><td>${b.status}</td>
+ <td><button onclick="bcStatus(${b.id})">标记已优化</button></td></tr>`).join('')+'</table>':'<p>暂无 Badcase。</p>'}
+async function bcStatus(id){await api('/api/badcases/status',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({id:id,status:'已优化'})});loadBadcases()}
+async function loadLogs(){const r=await api('/api/logs');
+ $('loglist').innerHTML=r.logs?('<table><tr><th>时间</th><th>用户</th><th>角色</th><th>操作</th><th>详情</th></tr>'+
+ r.logs.map(l=>`<tr><td>${l.time}</td><td>${l.username}</td><td>${l.role}</td><td>${l.action}</td><td>${l.detail}</td></tr>`).join('')+'</table>')
+ :'<p>'+(r.error||'无日志')+'</p>'}
 function bubble(text,cls,meta){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;
  if(meta){const m=document.createElement('div');m.className='meta';m.innerHTML=meta;d.appendChild(m)}
  $('chatlog').appendChild(d);$('chatlog').scrollTop=1e9}

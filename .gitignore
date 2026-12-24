@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 data/*.db
+data/prompts.json
+data/badcases.json
+data/audit_log.json
+data/vector_index.json

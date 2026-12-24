@@ -24,8 +24,10 @@ def chunk_text(text, size=120, overlap=30):
     return chunks
 
 class KnowledgeBase:
-    def __init__(self, docs):
+    def __init__(self, docs, use_vector=True):
         self.docs = list(docs)
+        self.use_vector = use_vector
+        self.vector_store = None
         self._rebuild()
 
     def _rebuild(self):
@@ -43,11 +45,24 @@ class KnowledgeBase:
                 df[t] += 1
         n = max(len(self.chunks), 1)
         self.idf = {t: math.log((n + 1) / (v + 1)) + 1 for t, v in df.items()}
+        self._sync_vector()
 
     def add_doc(self, doc):
         self.docs.append(doc)
         self._rebuild()
         return doc
+
+    def _sync_vector(self):
+        """文档向量化并落盘本地向量索引（接口可替换 Milvus/Chroma）。"""
+        if not self.use_vector:
+            return
+        from .vectorstore import LocalVectorStore
+        self.vector_store = LocalVectorStore()
+        self.vector_store.items = {}  # 全量重建，避免已删除文档残留
+        for d in self.docs:
+            self.vector_store.upsert(d["id"], f"{d['title']} {d.get('keywords','')} {d['content']}",
+                                     dict(title=d["title"], category=d["category"]))
+        self.vector_store.save()
 
     def _vec(self, tf):
         return {t: (1 + math.log(c)) * self.idf.get(t, 1.0) for t, c in tf.items()}
@@ -65,12 +80,18 @@ class KnowledgeBase:
             norm = math.sqrt(sum(v*v for v in vec.values())) or 1.0
             scored.append((dot / (q_norm * norm), doc, chunk))
         scored.sort(key=lambda x: -x[0])
-        seen, results = set(), []
+        best = {}
         for score, doc, chunk in scored:
-            if doc["id"] in seen:
-                continue
-            seen.add(doc["id"])
-            results.append(dict(score=round(score, 4), doc=doc, chunk=chunk))
-            if len(results) >= top_k:
-                break
-        return results
+            if doc["id"] not in best:
+                best[doc["id"]] = (score, doc, chunk)
+        # 混合检索：TF-IDF 0.7 + 向量余弦 0.3（归一到0~1）
+        vec_scores = {}
+        if self.vector_store is not None:
+            for hit in self.vector_store.search(query, top_k=len(self.docs)):
+                vec_scores[hit["id"]] = max(hit["score"], 0.0)
+        blended = []
+        for doc_id, (score, doc, chunk) in best.items():
+            final = 0.7 * score + 0.3 * vec_scores.get(doc_id, 0.0)
+            blended.append((final, doc, chunk))
+        blended.sort(key=lambda x: -x[0])
+        return [dict(score=round(s, 4), doc=d, chunk=c) for s, d, c in blended[:top_k]]

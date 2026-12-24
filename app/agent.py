@@ -4,7 +4,8 @@
 import re
 from .data import KNOWLEDGE_DOCS
 from .rag import KnowledgeBase
-from . import tools
+from . import tools, llm, security
+from .i18n import detect_language, detect_intent_en, EN_TEMPLATES
 
 CONFIDENCE_THRESHOLD = 0.12  # RAG 最高分低于此值转人工
 
@@ -30,11 +31,12 @@ def extract_order_id(text):
     return m.group(0).replace(" ", "") if m else None
 
 def generate_answer(query, hits):
-    """回答生成（本地模板版）。可选 LLM 接入点：
-    在此把 hits 的 content 作为上下文、query 作为问题调用大模型 API，
-    要求模型仅依据上下文回答并标注引用，即可升级为完整 RAG 生成。"""
-    top = hits[0]
-    return top["doc"]["content"]
+    """回答生成：优先大模型（OpenAI兼容API，提示词模板约束仅依据知识库），
+    无Key或调用失败自动回退本地检索原文。"""
+    llm_reply = llm.generate_with_llm(query, hits)
+    if llm_reply:
+        return llm_reply
+    return hits[0]["doc"]["content"]
 
 class Agent:
     def __init__(self, kb=None):
@@ -44,14 +46,23 @@ class Agent:
     def chat(self, message, session_id="default"):
         ctx = self.sessions.setdefault(session_id, {"order_id": None, "history": []})
         text = (message or "").strip()
-        intent = detect_intent(text)
+        lang = detect_language(text)
+        intent = detect_intent_en(text) if lang == "en" else detect_intent(text)
         if intent == "售前咨询" and extract_order_id(text):
             intent = "订单查询"
         order_id = extract_order_id(text) or ctx["order_id"]
         if extract_order_id(text):
             ctx["order_id"] = extract_order_id(text)
         result = dict(intent=intent, reply="", citations=[], tool_calls=[],
-                      transfer_human=False, confidence=None, session_id=session_id)
+                      transfer_human=False, confidence=None, session_id=session_id,
+                      language=lang, model=llm.status()["mode"])
+        sensitive = security.check_sensitive(text)
+        if sensitive:
+            result.update(reply=("该请求涉及平台违规内容，已拦截并转人工客服处理（模拟）。" if lang == "zh"
+                                 else "This request involves prohibited content and has been blocked. Connecting you to a human agent (simulated)."),
+                          transfer_human=True, blocked=True, sensitive_words=sensitive)
+            ctx["history"].append(dict(user=text, intent=intent, reply=result["reply"]))
+            return result
 
         if intent == "转人工":
             result.update(reply="好的，正在为您转接人工客服（模拟），请稍候。您也可以留下订单号和问题，人工客服会优先处理。",
@@ -111,5 +122,46 @@ class Agent:
                 result["reply"] = generate_answer(text, hits)
                 result["citations"] = [dict(id=h["doc"]["id"], title=h["doc"]["title"],
                                             category=h["doc"]["category"], score=h["score"]) for h in hits]
+        if lang == "en":
+            result["reply"] = self._english_reply(intent, result, order_id)
         ctx["history"].append(dict(user=text, intent=intent, reply=result["reply"]))
         return result
+
+    def _english_reply(self, intent, result, order_id):
+        """英文场景模板回复（售前/适配/售后走英文知识条目原文）。"""
+        t = EN_TEMPLATES
+        calls = {c["tool"]: c["result"] for c in result["tool_calls"]}
+        if intent == "转人工":
+            return t["转人工"]
+        if intent == "投诉":
+            ticket = calls.get("create_ticket", {})
+            return t["投诉"].format(ticket_id=ticket.get("ticket_id", ""))
+        if intent == "退换货":
+            if not order_id:
+                return t["退换货_ask"]
+            q = calls.get("query_order", {})
+            if not q.get("found"):
+                return t["not_found"].format(order_id=order_id)
+            ticket = calls.get("create_ticket", {})
+            return t["退换货_done"].format(order_id=order_id, product=q["order"]["product"],
+                    status=q["order"]["status"], ticket_id=ticket.get("ticket_id", ""))
+        if intent == "物流查询":
+            if not order_id:
+                return t["物流_ask"]
+            q = calls.get("query_logistics", {})
+            if not q.get("found"):
+                return t["not_found"].format(order_id=order_id)
+            lg = q["logistics"]
+            return t["物流_done"].format(order_id=order_id, status=lg["status"], carrier=lg["carrier"],
+                    tracking_no=lg["tracking_no"], eta=lg["eta"], event=lg["events"][-1])
+        if intent == "订单查询":
+            if not order_id:
+                return t["订单_ask"]
+            q = calls.get("query_order", {})
+            if not q.get("found"):
+                return t["not_found"].format(order_id=order_id)
+            o = q["order"]
+            return t["订单_done"].format(**o)
+        if result["transfer_human"]:
+            return t["low_confidence"]
+        return result["reply"]  # RAG 英文知识条目原文
